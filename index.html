@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="GuruHans">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="GuruHans">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/guruhans-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./icons/guruhans-192.png">
+  <title>GuruHans</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#f1f5f9; color:#0f172a; }
+    #app-frame { position:fixed; inset:0; width:100%; height:100%; border:0; background:#fff; display:none; }
+    #setup { position:fixed; inset:0; display:grid; place-items:center; padding:24px; overflow:auto; background:linear-gradient(150deg,#eff6ff,#f8fafc 55%,#e0e7ff); }
+    .panel { width:min(100%,480px); background:#fff; border:1px solid #dbeafe; border-radius:24px; padding:28px; box-shadow:0 20px 60px rgba(30,64,175,.12); }
+    .brand { display:flex; align-items:center; gap:14px; margin-bottom:24px; }
+    .brand img { width:58px; height:58px; border-radius:16px; }
+    h1 { margin:0; font-size:25px; letter-spacing:-.04em; }
+    .sub { color:#64748b; font-size:14px; line-height:1.6; margin:6px 0 22px; }
+    label { display:block; font-weight:700; font-size:13px; margin-bottom:8px; }
+    input { width:100%; min-height:48px; border:1px solid #cbd5e1; border-radius:12px; padding:12px 14px; font-size:14px; outline:none; }
+    input:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+    button, .secondary { min-height:46px; border:0; border-radius:12px; padding:11px 16px; font-size:14px; font-weight:700; cursor:pointer; }
+    .primary { width:100%; background:#1d4ed8; color:#fff; margin-top:14px; }
+    .secondary { background:#eff6ff; color:#1d4ed8; }
+    .help { margin:14px 0 0; font-size:12px; color:#64748b; line-height:1.6; }
+    .error { min-height:18px; margin:8px 0 0; color:#b91c1c; font-size:12px; }
+    #toolbar { position:fixed; z-index:10; top:env(safe-area-inset-top, 0); right:10px; display:none; }
+    #toolbar { display:none; gap:6px; align-items:center; }
+    #toolbar button { min-height:36px; padding:7px 11px; background:rgba(255,255,255,.96); color:#334155; border:1px solid #cbd5e1; box-shadow:0 3px 12px rgba(15,23,42,.12); font-size:12px; }
+    #toolbar #install-app { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
+    #toolbar button[hidden] { display:none !important; }
+    #connection-status { position:fixed; z-index:5; left:10px; bottom:calc(10px + env(safe-area-inset-bottom, 0)); max-width:min(80vw,420px); padding:7px 10px; border-radius:10px; background:rgba(15,23,42,.78); color:#fff; font-size:11px; display:none; }
+    @media (display-mode: standalone) { #toolbar button { opacity:.16; } #toolbar button:focus, #toolbar button:active { opacity:1; } }
+  </style>
+</head>
+<body>
+  <main id="setup" aria-labelledby="setup-title">
+    <section class="panel">
+      <div class="brand">
+        <img src="./icons/guruhans-192.png" alt="Ikon GuruHans">
+        <div><h1 id="setup-title">GuruHans</h1><div style="font-size:12px;color:#64748b;margin-top:3px">Pengaturan koneksi aplikasi</div></div>
+      </div>
+      <p class="sub">Masukkan alamat deployment Web App Google Apps Script GuruHans. Alamat ini cukup diatur satu kali pada perangkat ini.</p>
+      <form id="connect-form">
+        <label for="app-url">URL Web App GuruHans</label>
+        <input id="app-url" type="url" inputmode="url" autocomplete="url" placeholder="https://script.google.com/macros/s/.../exec" required>
+        <div class="error" id="form-error" role="alert"></div>
+        <button class="primary" type="submit">Hubungkan GuruHans</button>
+      </form>
+      <p class="help">Gunakan URL deployment yang berakhiran <b>/exec</b>, bukan URL editor atau URL pengujian /dev. Aplikasi membutuhkan koneksi internet untuk mengakses Google Sheets.</p>
+    </section>
+  </main>
+
+  <iframe id="app-frame" title="GuruHans" allow="clipboard-read; clipboard-write; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <div id="toolbar">
+    <button id="install-app" type="button" hidden>Pasang GuruHans</button>
+    <button id="change-url" type="button" aria-label="Ubah alamat GuruHans">Pengaturan koneksi</button>
+  </div>
+  <div id="connection-status" role="status">Menghubungkan GuruHans…</div>
+
+  <script>
+    (() => {
+      'use strict';
+      const STORAGE_KEY = 'guruhans.pwa.appUrl.v1';
+      const setup = document.getElementById('setup');
+      const form = document.getElementById('connect-form');
+      const input = document.getElementById('app-url');
+      const error = document.getElementById('form-error');
+      const frame = document.getElementById('app-frame');
+      const toolbar = document.getElementById('toolbar');
+      const status = document.getElementById('connection-status');
+      const changeButton = document.getElementById('change-url');
+      const installButton = document.getElementById('install-app');
+      let appUrl = '';
+      let deferredInstallPrompt = null;
+
+      function validateAppUrl(value) {
+        let url;
+        try { url = new URL(String(value || '').trim()); }
+        catch (_) { return null; }
+        const validHost = url.protocol === 'https:' && url.hostname === 'script.google.com';
+        const validPath = /\/macros\/(?:s\/[^/]+|[^/]+\/s\/[^/]+)\/exec\/?$/.test(url.pathname);
+        if (!validHost || !validPath) return null;
+        url.hash = '';
+        return url.toString();
+      }
+
+      function connect(value) {
+        const valid = validateAppUrl(value);
+        if (!valid) {
+          error.textContent = 'URL tidak sesuai. Tempel URL Web App Google Apps Script yang berakhiran /exec.';
+          return false;
+        }
+        appUrl = valid;
+        localStorage.setItem(STORAGE_KEY, valid);
+        error.textContent = '';
+        setup.style.display = 'none';
+        frame.style.display = 'block';
+        toolbar.style.display = 'flex';
+        status.style.display = 'block';
+        frame.src = valid;
+        return true;
+      }
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        connect(input.value);
+      });
+
+      changeButton.addEventListener('click', () => {
+        input.value = appUrl;
+        setup.style.display = 'grid';
+        frame.style.display = 'none';
+        toolbar.style.display = 'none';
+        status.style.display = 'none';
+      });
+
+      installButton.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installButton.hidden = true;
+      });
+
+      frame.addEventListener('load', () => {
+        status.style.display = 'none';
+      });
+
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        installButton.hidden = false;
+        document.documentElement.dataset.installable = 'true';
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        installButton.hidden = true;
+        document.documentElement.dataset.installed = 'true';
+      });
+
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(err => {
+            console.warn('Service worker GuruHans tidak dapat didaftarkan:', err);
+          });
+        });
+      }
+
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved && validateAppUrl(saved)) connect(saved);
+    })();
+  </script>
+</body>
+</html>
