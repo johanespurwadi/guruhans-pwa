@@ -1,0 +1,1 @@
+Ikon aplikasi GuruHans.
