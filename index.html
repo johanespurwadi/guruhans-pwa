@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="GuruHans">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="GuruHans">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/guruhans-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./icons/guruhans-192.png">
+  <title>GuruHans</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #fff; }
+    #app-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+    #loading {
+      position: fixed; inset: 0; z-index: 2; display: grid; place-items: center;
+      padding: 24px; background: #f8fafc; color: #1e293b;
+      transition: opacity .2s ease;
+    }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+    .loading-content { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+    .brand-icon { width: 76px; height: 76px; border-radius: 20px; object-fit: cover; }
+    .brand-name { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.03em; }
+    .loading-text { margin: 0; color: #64748b; font-size: 13px; }
+    .spinner { width: 25px; height: 25px; border: 3px solid #dbeafe; border-top-color: #2563eb; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+  </style>
+</head>
+<body>
+  <main id="loading" role="status" aria-live="polite">
+    <div class="loading-content">
+      <img class="brand-icon" src="./icons/guruhans-192.png" alt="">
+      <h1 class="brand-name">GuruHans</h1>
+      <span class="spinner" aria-hidden="true"></span>
+      <p class="loading-text">Membuka GuruHans…</p>
+    </div>
+  </main>
+
+  <iframe
+    id="app-frame"
+    title="GuruHans"
+    src="https://script.google.com/macros/s/AKfycbwaMShUPz2Cq6Kirnu0oCCRQ0DwTc5VHjyPOvSkyAlZCx9X1tp7KmYZyJwtJ1HQFU9s0g/exec"
+    allow="clipboard-read; clipboard-write; fullscreen"
+    allowfullscreen
+    referrerpolicy="strict-origin-when-cross-origin">
+  </iframe>
+
+  <script>
+    (() => {
+      'use strict';
+      const loading = document.getElementById('loading');
+      const frame = document.getElementById('app-frame');
+      let loadingTimer;
+
+      function finishLoading() {
+        loading.classList.add('hidden');
+        window.clearTimeout(loadingTimer);
+      }
+
+      frame.addEventListener('load', finishLoading, { once: true });
+      // Fallback so the launcher never remains covered by its loading screen.
+      loadingTimer = window.setTimeout(finishLoading, 20000);
+
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(error => {
+            console.warn('Service worker GuruHans tidak dapat didaftarkan:', error);
+          });
+        }, { once: true });
+      }
+    })();
+  </script>
+</body>
+</html>
